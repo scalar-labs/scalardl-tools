@@ -3,6 +3,7 @@ package com.scalar.dl.tools.cleanup;
 import com.scalar.db.api.Result;
 import com.scalar.db.transaction.consensuscommit.TransactionResult;
 import com.scalar.db.util.ScalarDbUtils;
+import com.scalar.dl.tools.common.VerificationStoppedException;
 import com.scalar.dl.tools.scan.RecordHandler;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -84,8 +85,8 @@ final class VerifyTransactionRecordHandler implements RecordHandler {
         transactionResult.getState());
   }
 
-  private IllegalStateException newDetectedException() {
-    return new IllegalStateException(
+  private VerificationStoppedException newDetectedException() {
+    return new VerificationStoppedException(
         "A record in a non-terminal state was found in the table "
             + ScalarDbUtils.getFullTableName(namespace, tableName)
             + ".");

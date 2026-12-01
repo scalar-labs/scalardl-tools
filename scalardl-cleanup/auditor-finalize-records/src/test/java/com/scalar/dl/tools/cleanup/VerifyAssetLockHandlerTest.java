@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.scalar.db.api.Result;
 import com.scalar.dl.tools.common.AuditorInternalValues;
+import com.scalar.dl.tools.common.VerificationStoppedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -71,7 +72,8 @@ class VerifyAssetLockHandlerTest {
         lockRecord("asset-1", AuditorInternalValues.LOCK_TYPE_WRITE, System.currentTimeMillis());
 
     // Act & Assert
-    assertThatThrownBy(() -> handler.handle(record)).isInstanceOf(Exception.class);
+    assertThatThrownBy(() -> handler.handle(record))
+        .isInstanceOf(VerificationStoppedException.class);
     assertThat(handler.isDetected()).isTrue();
   }
 
@@ -92,15 +94,15 @@ class VerifyAssetLockHandlerTest {
     // Arrange
     assertThatThrownBy(
             () -> handler.handle(lockRecord("held", AuditorInternalValues.LOCK_TYPE_WRITE, 1L)))
-        .isInstanceOf(Exception.class);
+        .isInstanceOf(VerificationStoppedException.class);
 
     // Act & Assert — released and read locks no longer pass, so every scan worker stops.
     assertThatThrownBy(
             () -> handler.handle(lockRecord("released", AuditorInternalValues.LOCK_TYPE_NONE, 1L)))
-        .isInstanceOf(Exception.class);
+        .isInstanceOf(VerificationStoppedException.class);
     assertThatThrownBy(
             () -> handler.handle(lockRecord("read", AuditorInternalValues.LOCK_TYPE_READ, 1L)))
-        .isInstanceOf(Exception.class);
+        .isInstanceOf(VerificationStoppedException.class);
   }
 
   @Test

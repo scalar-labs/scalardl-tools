@@ -24,6 +24,7 @@ import com.scalar.dl.tools.common.AuditorInternalValues;
 import com.scalar.dl.tools.common.ScalarDlCleanupError;
 import com.scalar.dl.tools.common.ScalarDlCleanupException;
 import com.scalar.dl.tools.common.VerificationResult;
+import com.scalar.dl.tools.common.VerificationStoppedException;
 import com.scalar.dl.tools.scan.RecordHandler;
 import com.scalar.dl.tools.scan.ResumableScanner;
 import com.scalar.dl.tools.scan.ResumableScannerFactory;
@@ -369,7 +370,8 @@ class AuditorVerifyOrchestratorTest {
         .thenAnswer(
             invocation -> {
               RecordHandler handler = invocation.getArgument(2);
-              assertThatThrownBy(() -> handler.handle(held)).isInstanceOf(Exception.class);
+              assertThatThrownBy(() -> handler.handle(held))
+                  .isInstanceOf(VerificationStoppedException.class);
               throw new RuntimeException("Cosmos DB unavailable");
             });
 

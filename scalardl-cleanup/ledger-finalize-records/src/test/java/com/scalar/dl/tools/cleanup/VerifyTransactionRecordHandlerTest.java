@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TransactionState;
+import com.scalar.dl.tools.common.VerificationStoppedException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -43,7 +44,7 @@ class VerifyTransactionRecordHandlerTest {
   void handle_preparedRecordGiven_shouldThrowAndDetect() {
     // Act & Assert
     assertThatThrownBy(() -> handler.handle(VerifyTestRecords.prepared()))
-        .isInstanceOf(Exception.class);
+        .isInstanceOf(VerificationStoppedException.class);
     assertThat(handler.isDetected()).isTrue();
   }
 
@@ -52,7 +53,7 @@ class VerifyTransactionRecordHandlerTest {
     // Act & Assert
     assertThatThrownBy(
             () -> handler.handle(VerifyTestRecords.record(TransactionState.DELETED, 500L)))
-        .isInstanceOf(Exception.class);
+        .isInstanceOf(VerificationStoppedException.class);
     assertThat(handler.isDetected()).isTrue();
   }
 
@@ -64,7 +65,7 @@ class VerifyTransactionRecordHandlerTest {
     // Act & Assert
     assertThatThrownBy(
             () -> handler.handle(VerifyTestRecords.record(TransactionState.PREPARED, future)))
-        .isInstanceOf(Exception.class);
+        .isInstanceOf(VerificationStoppedException.class);
     assertThat(handler.isDetected()).isTrue();
   }
 
@@ -79,9 +80,12 @@ class VerifyTransactionRecordHandlerTest {
     Throwable second = catchThrowable(() -> handler.handle(terminal));
 
     // Assert
-    assertThat(onDetection).isInstanceOf(Exception.class);
-    assertThat(first).isInstanceOf(Exception.class).isNotSameAs(onDetection);
-    assertThat(second).isInstanceOf(Exception.class).isNotSameAs(onDetection).isNotSameAs(first);
+    assertThat(onDetection).isInstanceOf(VerificationStoppedException.class);
+    assertThat(first).isInstanceOf(VerificationStoppedException.class).isNotSameAs(onDetection);
+    assertThat(second)
+        .isInstanceOf(VerificationStoppedException.class)
+        .isNotSameAs(onDetection)
+        .isNotSameAs(first);
   }
 
   @Test

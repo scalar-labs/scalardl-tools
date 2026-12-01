@@ -2,6 +2,7 @@ package com.scalar.dl.tools.cleanup;
 
 import com.scalar.db.api.Result;
 import com.scalar.dl.tools.common.AuditorInternalValues;
+import com.scalar.dl.tools.common.VerificationStoppedException;
 import com.scalar.dl.tools.scan.RecordHandler;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -46,14 +47,14 @@ public final class VerifyAssetLockHandler implements RecordHandler {
    * Checks a single asset-lock record.
    *
    * @throws IllegalStateException if the record carries an unexpected {@code lock_type} value
-   * @throws Exception if the record is a write lock, or if a write lock was detected by an earlier
-   *     or concurrent call. A new instance is thrown on each call, because a scanner may attach the
-   *     failures of its workers to one another as suppressed exceptions.
+   * @throws VerificationStoppedException if the record is a write lock, or if a write lock was
+   *     detected by an earlier or concurrent call. A new instance is thrown on each call, because a
+   *     scanner may attach the failures of its workers to one another as suppressed exceptions.
    */
   @Override
-  public void handle(Result record) throws Exception {
+  public void handle(Result record) {
     if (detected.get()) {
-      throw new WriteLockDetectedException(
+      throw new VerificationStoppedException(
           "The scan was stopped because a write lock was detected in the asset_lock table in"
               + " namespace "
               + physicalNamespace);
@@ -72,7 +73,7 @@ public final class VerifyAssetLockHandler implements RecordHandler {
           assetId,
           Instant.ofEpochMilli(lastUpdatedAt),
           lastUpdatedAt);
-      throw new WriteLockDetectedException(
+      throw new VerificationStoppedException(
           "A write lock remains in the asset_lock table in namespace "
               + physicalNamespace
               + ": asset ID "
@@ -96,15 +97,5 @@ public final class VerifyAssetLockHandler implements RecordHandler {
   /** Returns {@code true} if a write lock has been detected by any call so far. */
   public boolean isDetected() {
     return detected.get();
-  }
-
-  /** Thrown to stop the scan once a write lock has been detected. */
-  private static final class WriteLockDetectedException extends Exception {
-
-    private static final long serialVersionUID = 1L;
-
-    WriteLockDetectedException(String message) {
-      super(message);
-    }
   }
 }
