@@ -1,5 +1,5 @@
 plugins {
-    id("com.diffplug.spotless") version "8.10.4"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 subprojects {
@@ -13,22 +13,22 @@ subprojects {
     project.version = project.findProperty('projectVersion') ?: '4.0.0-SNAPSHOT'
 
     ext {
-        guavaVersion = '33.7.2-jre'
+        guavaVersion = '33.8.0-jre'
         slf4jVersion = '2.0.20'
         log4jVersion = '2.26.1'
-        jacksonVersion = '2.22.4'
-        scalarDbVersion = '3.19.1'
-        scalardlVersion = '3.14.1'
+        jacksonVersion = '2.23.0'
+        scalardlVersion = '3.14.2'
         picoCliVersion = '4.7.7'
         assertjVersion = '3.27.7'
         junitVersion = '5.14.4'
         junitPlatformVersion = '1.14.4'
         mockitoVersion = '5.24.0'
-        errorproneVersion = '2.51.0'
-        errorpronePluginVersion = '5.1.1'
+        errorproneVersion = '2.53.0'
+        errorpronePluginVersion = '5.2.0'
         spotbugsVersion = '4.10.5'
         spotbugsPluginVersion = '6.5.13'
         googleJavaFormatVersion = '1.35.0'
+        // scalarDbVersion is resolved dynamically from ScalarDL's transitive dependencies
         // azureCosmosVersion is resolved dynamically from ScalarDB's transitive dependencies
     }
 
@@ -43,6 +43,20 @@ subprojects {
                 password = project.findProperty("gprPassword") ?: System.getenv("GPR_PASSWORD")
             }
         }
+    }
+
+    // Resolve ScalarDB version from ScalarDL's transitive dependencies, so that the tools always use
+    // the ScalarDB version that the ScalarDL version is built with
+    ext.scalarDbVersion = {
+        def cfg = configurations.detachedConfiguration(
+            dependencies.create("com.scalar-labs:scalardl-common:$scalardlVersion")
+        )
+        cfg.resolvedConfiguration.resolvedArtifacts
+            .find { it.moduleVersion.id.group == 'com.scalar-labs' && it.moduleVersion.id.name == 'scalardb' }
+            ?.moduleVersion?.id?.version
+    }()
+    if (scalarDbVersion == null) {
+        throw new GradleException("Could not resolve ScalarDB version from ScalarDL $scalardlVersion")
     }
 
     // Resolve azure-cosmos version from ScalarDB's transitive dependencies
