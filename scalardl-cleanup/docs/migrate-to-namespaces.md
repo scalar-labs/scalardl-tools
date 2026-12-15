@@ -1,14 +1,14 @@
 # Migrate an Existing Deployment to a Namespace
 
-This guide describes the procedure for migrating an existing ScalarDL deployment (Ledger and Auditor) to a namespace of another ScalarDL deployment. For an overview of the migration, its prerequisites, and its limitations, see [Migrate an Existing Deployment to a Namespace](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/) in the ScalarDL documentation. Read that document first.
+This guide describes the procedure for migrating an existing ScalarDL deployment (Ledger and Auditor) to a namespace of another ScalarDL deployment. Before proceeding, please read [Migrate an Existing Deployment to a Namespace](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/) in the ScalarDL documentation first for an overview about migrations, the prerequisites, and the limitations.
 
-The migration is supported only for specific configurations of ScalarDL deployments. If you are considering the migration, [contact support](https://www.scalar-labs.com/support).
+A migration is supported only for specific configurations of ScalarDL deployments. If you are considering a migration, [contact support](https://www.scalar-labs.com/support).
 
 ## Overview
 
 In this guide, the **source** is the deployment that you migrate, and the **destination** is the deployment that hosts the tenant namespace. The data that the source has accumulated in the `default` namespace is migrated to a tenant namespace of the destination, such as `tenant_a`.
 
-You migrate the data by copying the tables at the database level while the clients of the source are stopped. Before you copy the tables, you use ScalarDL Cleanup Tool to leave no unfinished transactions and no unreleased locks in the source, because the copied data is usable as is only in that state.
+You must migrate the data by copying the tables at the database level while the clients of the source are stopped. Before you copy the tables, you must use ScalarDL Cleanup Tool to leave no unfinished transactions and no unreleased locks in the source. This is because the copied data is usable as is only in that state.
 
 ```mermaid
 flowchart TB
@@ -55,7 +55,7 @@ Ledger and Auditor belong to different administrative domains (ADs), and each ha
 | Source database | The Cosmos DB database that holds the tables of the `default` namespace of the source. Its name is the value of `scalar.dl.ledger.namespace` or `scalar.dl.auditor.namespace` of the source. | By default, `scalar` for Ledger and `auditor` for Auditor |
 | Destination database | The Cosmos DB database that holds the tables of the tenant namespace. Its name is the value of `scalar.dl.ledger.namespace` or `scalar.dl.auditor.namespace` of the destination, an underscore, and the name of the tenant namespace. | With the default values, `scalar_tenant_a` for Ledger and `auditor_tenant_a` for Auditor |
 
-A table of ScalarDL corresponds to a container of Cosmos DB.
+A table from ScalarDL corresponds to a container in Cosmos DB.
 
 ## Tables to copy
 
@@ -126,9 +126,9 @@ Ledger and Auditor read the mapping only when they start, so restart them after 
 
 ### 3. Prepare for the container copy jobs
 
-You copy the tables with the [container copy jobs](https://learn.microsoft.com/en-us/azure/cosmos-db/container-copy) of Azure Cosmos DB. For the commands and the details, see [Create and manage container copy jobs](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-container-copy) in Microsoft Learn. This section describes only what is specific to this migration.
+You copy the tables with the [container copy jobs](https://learn.microsoft.com/en-us/azure/cosmos-db/container-copy) of Azure Cosmos DB. For the commands and the details, see [Create and manage container copy jobs](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-container-copy) on Microsoft Learn. This section describes only what is specific to this migration.
 
-**a. Check that the accounts can run container copy jobs.** Check the requirements in Microsoft Learn for both the source account and the destination account. In particular, check the following:
+**a. Check that the accounts can run container copy jobs.** Check the requirements on the Microsoft Learn page for both the source account and the destination account. In particular, check the following:
 
 - Partition merge is not enabled on the accounts.
 - The write regions of the accounts support container copy jobs.
@@ -143,9 +143,9 @@ You copy the tables with the [container copy jobs](https://learn.microsoft.com/e
 | Role to assign | A role that can read and write data, such as Cosmos DB Built-in Data Contributor | A role that can read data, such as Cosmos DB Built-in Data Reader |
 | Account in which you create and monitor the jobs | Source | Destination |
 
-Creating the jobs in the source account is the configuration that Microsoft Learn describes, so use it unless you have a reason not to. Creating the jobs in the destination account changes less in the source account: the source account gets only a read-only role assignment, and its default identity stays as it is. Consider it if you do not want to change the default identity of an account that is in production.
+Creating the jobs in the source account is the configuration that the Microsoft Learn page describes, so use it unless you have a reason not to. Creating the jobs in the destination account changes less in the source account: the source account gets only a read-only role assignment, and its default identity stays as it is. Consider it if you do not want to change the default identity of an account that is in production.
 
-**c. Set up the managed identity and the role assignment.** Follow Microsoft Learn for the configuration that you chose. Note the following:
+**c. Set up the managed identity and the role assignment.** Follow the Microsoft Learn page for the configuration that you chose. Note the following:
 
 - The default identity of the account in which you create the jobs must be a system-assigned or user-assigned managed identity. Cosmos DB rejects a cross-account job if the default identity is still the first-party identity.
 - The changes can take several minutes to take effect, so complete them before the maintenance window. A job created before then fails.
@@ -168,13 +168,13 @@ After you create the namespace, do the following:
 
 - Check that the destination database and its containers exist in the destination account. If they do not, the mapping in [Prepare the destination](#2-prepare-the-destination) is wrong. Drop the namespace, fix the mapping, restart Ledger and Auditor, and create the namespace again.
 - If the command fails because the `imported` column is missing even though you updated the schema in [Prepare the destination](#2-prepare-the-destination), Ledger or Auditor still caches the table metadata from before the update. Wait until the cache expires, which takes 60 seconds by default, or restart the server, and then run the command again.
-- Raise the throughput of the destination database as needed. The destination creates the database with the options in `scalar.dl.ledger.namespace.creation_options.*` and `scalar.dl.auditor.namespace.creation_options.*`, or with the default throughput of ScalarDB if they are not set. That throughput can be too low to copy production data. Microsoft Learn describes how the throughput affects the copy.
+- Raise the throughput of the destination database as needed. The destination creates the database with the options in `scalar.dl.ledger.namespace.creation_options.*` and `scalar.dl.auditor.namespace.creation_options.*`, or with the default throughput of ScalarDB if they are not set. That throughput can be too low to copy production data. The Microsoft Learn page describes how the throughput affects the copy.
 
 You can also create the tenant namespace during the maintenance window.
 
 ### 5. Prepare the tool
 
-In each AD, complete substeps a to c (the Secret, the checkpoint volume, and the ConfigMap) of [Step 1 of the README](../README.md#step-1--ledger-ad-finalize-ledger) and [Step 2 of the README](../README.md#step-2--auditor-ad-finalize-auditor). Also check that the Kubernetes cluster meets the [prerequisites](../README.md#prerequisites) of the tool. During the maintenance window, you then only apply the Jobs.
+In each AD, complete substeps **a** to **c** (the Secret, the checkpoint volume, and the ConfigMap) of [Step 1 of the README](../README.md#step-1--ledger-ad-finalize-ledger) and [Step 2 of the README](../README.md#step-2--auditor-ad-finalize-auditor). Also check that the Kubernetes cluster meets the [prerequisites](../README.md#prerequisites) of the tool. During the maintenance window, you then only apply the Jobs.
 
 ## Step 1: Stop the clients and finalize the source
 
@@ -182,8 +182,8 @@ In each AD, complete substeps a to c (the Secret, the checkpoint volume, and the
 2. If you modified a Function to specify the ScalarDB namespaces of the destination, register it in the source now with the same ID as the existing one. Registering a Function with the same ID overwrites the existing one. The Function is then migrated with the other data.
 3. Wait for at least 15 seconds. `finalize-auditor` leaves a write lock of Auditor that was updated within the last 15 seconds untouched, because it can belong to a request in progress. Wait longer if the clocks of the machines can differ.
 4. If you have run any finalize command in the source before, including a trial run, discard its checkpoint in **both** ADs as described in [Starting over from scratch](../README.md#starting-over-from-scratch). A finalize command that resumes from an old checkpoint completes without processing what the clients wrote after the old run started.
-5. In the Ledger AD, apply the Job of `finalize-ledger` as described in substep d of [Step 1 of the README](../README.md#step-1--ledger-ad-finalize-ledger).
-6. In the Auditor AD, apply the Job of `finalize-auditor` as described in substep d of [Step 2 of the README](../README.md#step-2--auditor-ad-finalize-auditor), with the following difference: before you apply the Job, uncomment `--skip-request-proof-cleanup` in the `args` of `auditor-ad/finalize-auditor.yaml`. The migration does not need the request proofs to be deleted, and skipping the deletion shortens the maintenance window.
+5. In the Ledger AD, apply the Job of `finalize-ledger` as described in substep **d** of [Step 1 of the README](../README.md#step-1--ledger-ad-finalize-ledger).
+6. In the Auditor AD, apply the Job of `finalize-auditor` as described in substep **d** of [Step 2 of the README](../README.md#step-2--auditor-ad-finalize-auditor), with the following difference: before you apply the Job, uncomment `--skip-request-proof-cleanup` in the `args` of `auditor-ad/finalize-auditor.yaml`. The migration does not need the request proofs to be deleted, and skipping the deletion shortens the maintenance window.
 7. Confirm that both commands reported `OK`.
 
 The migration does not use the completion tokens that the commands print, and you do not need to run `cleanup-coordinator`. The Coordinator state records and the request proofs stay in the source, and they are not migrated.
@@ -201,7 +201,7 @@ If a command reports `VERIFICATION_FAILED`, discard the checkpoints in both ADs,
 
 ## Step 3: Copy the ScalarDL tables
 
-Create one container copy job for each table in [Tables to copy](#tables-to-copy): seven jobs in the Ledger AD and six jobs in the Auditor AD. For the commands, see [Create and manage container copy jobs](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-container-copy) in Microsoft Learn.
+Create one container copy job for each table in [Tables to copy](#tables-to-copy): seven jobs in the Ledger AD and six jobs in the Auditor AD. For the commands, see [Create and manage container copy jobs](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-container-copy) on Microsoft Learn.
 
 Specify each job as follows:
 
@@ -255,15 +255,15 @@ Note the following:
 
 Skip this step if no Function or application of the source reads or writes ScalarDB tables other than the ones that ScalarDL created.
 
-Container copy jobs are only for the tables that ScalarDL created. Copy the other ScalarDB tables with [ScalarDB Data Loader](https://scalardb.scalar-labs.com/docs/latest/data-loader/), to a database of the same kind as the one in the source:
+Container copy jobs are only for the tables that ScalarDL created. Copy the other ScalarDB tables with [ScalarDB Data Loader](https://scalardb.scalar-labs.com/docs/latest/data-loader/) to a database of the same kind as the one in the source:
 
-1. Create the tables in the destination with ScalarDB Schema Loader, in the ScalarDB namespaces that you decided in [Prepare the destination](#2-prepare-the-destination). Create each table as the same kind as in the source, that is, a transaction table or a storage table. Data Loader imports data into existing tables and does not create them.
-2. Export each table with the ScalarDB configuration of the source, and import it into the table of the destination with the ScalarDB configuration of the destination. The import requires the `--mode` option. Specify `--mode TRANSACTION` for transaction tables, which include the tables that Functions read and write. Specify `--mode STORAGE` only for tables that the source uses as storage tables without transactions.
+1. Create the tables in the destination with ScalarDB Schema Loader in the ScalarDB namespaces that you decided in [Prepare the destination](#2-prepare-the-destination). Create each table as the same kind as in the source, that is, a transaction table or a storage table. Data Loader imports data into existing tables and does not create them.
+2. Export each table with the ScalarDB configuration of the source, and import each into the table of the destination with the ScalarDB configuration of the destination. The import requires the `--mode` option. Specify `--mode TRANSACTION` for transaction tables, which include the tables that Functions read and write. Specify `--mode STORAGE` only for tables that the source uses as storage tables without transactions.
 3. Confirm that every import completed without failed records.
 
 For the tables that Functions read and write, use a ScalarDB configuration of the destination that has the same storages and the same mapping as Ledger of the destination. Otherwise, the tables can end up in a storage other than the one that the Functions access.
 
-Run the export after you verify the finalization in [Step 2: Verify the finalization](#step-2-verify-the-finalization), so that the tables have no unfinished records.
+Run the export after you verify the finalization in [Step 2: Verify the finalization](#step-2-verify-the-finalization) so that the tables have no unfinished records.
 
 If you have not registered the modified Functions in the source before the copy, register them in the tenant namespace now. To do so, registering and overwriting Functions through the non-privileged port must be enabled in Ledger of the destination. See [Migrate an Existing Deployment to a Namespace](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/#notes-on-functions). Do this after you check the record counts in [Step 4](#step-4-check-the-record-counts).
 
