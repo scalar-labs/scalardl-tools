@@ -2,14 +2,19 @@
 
 ## What is ScalarDL Cleanup Tool?
 
-ScalarDL Cleanup Tool is a command-line utility that removes the residual transaction state that a ScalarDL deployment accumulated while it was running a version of ScalarDL that does not support purge, which is a version earlier than ScalarDL 3.14.0. The residual transaction state consists of the following:
+ScalarDL Cleanup Tool is a command-line utility that settles the transactions that a ScalarDL deployment left unfinished and removes the residual transaction state that the deployment accumulated. You use it for the following purposes:
+
+- **Removing the residual transaction state.** The tool removes the state that a deployment accumulated while it was running a version of ScalarDL that does not support purge, which is a version earlier than ScalarDL 3.14.0. Most of this document describes this purpose.
+- **Preparing a deployment for a migration to a namespace.** Before you migrate an existing deployment to a namespace of another deployment, the tool leaves no unfinished transactions and no unreleased locks in the deployment. For the procedure, see [Migrate an Existing Deployment to a Namespace](docs/migrate-to-namespaces.md).
+
+The residual transaction state consists of the following:
 
 - **Coordinator state records:** The transaction state records that ScalarDB manages in the Coordinator table on the Ledger side.
 - **Request proofs:** The records that Auditor stores for each client request to detect Byzantine faults.
 
 Because ScalarDL does not purge this state by default, it accumulates over time and consumes storage. ScalarDL 3.14.0 and later can purge it, but none of the purge options remove the state that an earlier version wrote, because that state lacks the information that purge requires. Use this tool to remove that state after you upgrade an existing deployment to 3.14.0 or later. For details about the residual transaction state, the purge options, and the recommended order for enabling purge and running this tool, see [Purge the Residual Transaction State](https://scalardl.scalar-labs.com/docs/latest/purge-residual-transaction-state/).
 
-The tool is packaged as the container image `ghcr.io/scalar-labs/scalardl-cleanup` and runs as one-shot Kubernetes Jobs in the cluster that already runs Ledger and Auditor. You can run it while Ledger and Auditor are serving traffic. Even so, running it during a window with no traffic or little traffic is recommended, because the commands then finish sooner.
+The tool is packaged as the container image `ghcr.io/scalar-labs/scalardl-cleanup` and runs as one-shot Kubernetes Jobs in the cluster that already runs Ledger and Auditor. To remove the residual transaction state, you can run it while Ledger and Auditor are serving traffic. Even so, running it during a window with no traffic or little traffic is recommended, because the commands then finish sooner. To prepare for a migration, you run it after you stop the clients.
 
 ## How it works
 
@@ -40,17 +45,39 @@ flowchart TB
   A2 -->|"Auditor token"| L3
 ```
 
-The tool also provides two read-only commands that check the result of the finalize commands. They are not part of the three steps. For when and how to run them, see [Verifying the finalization](#verifying-the-finalization).
+The tool also provides two read-only commands that check the result of the finalize commands. They are not part of the three steps above. For when and how to run them, see [Verifying the finalization](#verifying-the-finalization).
 
 | Command | AD | Description |
 |-------------------------------|---------|--------------------------------------------------------------------------------------------------------------|
 | `verify-ledger-finalization`  | Ledger  | Checks that no record in any transactional table is still unfinished. Accesses the [configured storages](#2-settings-the-commands-accept). |
 | `verify-auditor-finalization` | Auditor | Checks that no asset lock is still held for writing. Accesses the [configured storages](#2-settings-the-commands-accept), but not Auditor. |
 
+Which commands you run depends on the purpose:
+
+| Purpose | `finalize-ledger` | `finalize-auditor` | Verify commands | `cleanup-coordinator` |
+|---------|-------------------|--------------------|-----------------|-----------------------|
+| Removing the residual transaction state | Run | Run | Not needed | Run |
+| Preparing for a migration to a namespace | Run | Run with `--skip-request-proof-cleanup` | Required | Not needed |
+
+The rest of this document describes the commands in the order for removing the residual transaction state. [Migrate an Existing Deployment to a Namespace](docs/migrate-to-namespaces.md) refers to the sections that it needs.
+
+## Versions
+
+This document describes the latest version of the tool. For ScalarDL 3.14, use the document and the manifests in the [`3.14` branch](https://github.com/scalar-labs/scalardl-tools/tree/3.14/scalardl-cleanup).
+
+The tool includes the ScalarDL Java Client SDK, so the [compatibility rules for the client SDK](https://scalardl.scalar-labs.com/docs/latest/compatibility) apply to the tool as well. Using the tool of the same minor version as ScalarDL is recommended.
+
+The minimum version of ScalarDL and the tool depends on what you use the tool for:
+
+| Purpose | Minimum version of ScalarDL and the tool |
+|---------|------------------------------------------|
+| Removing the residual transaction state | 3.14.0 |
+| Removing the residual transaction state with a `multi-storage` configuration | 3.15.0 |
+| Preparing for a migration to a namespace | 3.15.0 |
+
 ## Limitations
 
 - The tool supports **Azure Cosmos DB for NoSQL**. In the Ledger AD, `finalize-ledger` and `cleanup-coordinator` also accept a `multi-storage` configuration whose storages are Cosmos DB for NoSQL or JDBC databases. See [Sharing the Coordinator table with a multi-storage ScalarDB instance](#sharing-the-coordinator-table-with-a-multi-storage-scalardb-instance). `finalize-auditor` accepts Cosmos DB for NoSQL only. `verify-ledger-finalization` accepts the same configurations as `finalize-ledger`, and `verify-auditor-finalization` accepts Cosmos DB for NoSQL only.
-- The tool supports ScalarDL 3.14.0 or later.
 - If another ScalarDB instance shares the Coordinator table in the Ledger AD's Cosmos DB account, the Ledger AD's configuration must reach all of that instance's transactional tables.
 - [`tx_state_management.enabled`](https://scalardl.scalar-labs.com/docs/latest/configurations/#tx_state_managementenabled) must have never been enabled.
 - [`coordinator.group_commit.enabled`](https://scalardb.scalar-labs.com/docs/latest/configurations/#coordinatorgroup_commitenabled) must have never been enabled.
@@ -311,7 +338,7 @@ If the command fails, it prints an error message in place of that result, and th
 
 ## Verifying the finalization
 
-`verify-ledger-finalization` and `verify-auditor-finalization` check that the finalize commands left nothing behind. Run them when you need to confirm that directly, instead of relying on the finalize commands having completed.
+`verify-ledger-finalization` and `verify-auditor-finalization` check that the finalize commands left nothing behind. When you prepare for a [migration to a namespace](docs/migrate-to-namespaces.md), running them is required. When you remove the residual transaction state, you do not need them: the finalize commands having completed is enough to proceed. You can still run them as an additional check, but only if you can stop the clients.
 
 | Command | What it scans | What it reports |
 |-------------------------------|------------------------------------------------------------------|--------------------------------------------------------|
@@ -320,9 +347,9 @@ If the command fails, it prints an error message in place of that result, and th
 
 Both commands only read the database. They change no record, emit no completion token, and need none.
 
-**Stop the clients before you run them.** Unlike the finalize commands, the verify commands have no time boundary: they report every such record or lock, no matter how recent it is. While Ledger and Auditor are serving traffic, a transaction in progress leaves exactly those records and locks for a moment, so the commands can report it.
+**Stop the clients before you run them.** If the clients are running, the commands are likely to fail. Unlike the finalize commands, the verify commands have no time boundary: they report every such record or lock, no matter how recent it is. While Ledger and Auditor are serving traffic, a transaction in progress leaves exactly those records and locks for a moment, so the commands can report it.
 
-The commands keep no checkpoint. Every run finds the targets again and scans all of them from the beginning, including a run that follows a failed or interrupted one. Each command reads the same configuration as the finalize command of its AD, so the Job uses the ConfigMap and the Secret that you created for that finalize command. `verify-ledger-finalization` makes the same checks on the configuration as `finalize-ledger` does when it starts a new run, and it makes them on every run. `verify-auditor-finalization` does not read the settings for communicating with Auditor.
+The commands keep no checkpoint. Every run finds the targets again and scans all of them from the beginning, including a run that follows a failed or interrupted one. Each command reads the same configuration as the finalize command of its AD, so the Job uses the ConfigMap and the Secret that you created for that finalize command.
 
 **Run.** Delete the Job of a previous run, if any, then apply the Job of the AD. The deletion is required: the Job has a fixed name, so applying it again while a finished Job remains starts nothing, and the log still shows the result of the previous run.
 
@@ -354,7 +381,7 @@ Wait for the Job to finish, then read the result from the log of its Pod. Before
 
 When a command finds a record or a lock, it logs where that record or lock is at the `WARN` level and stops without scanning the rest, so the log shows only the first ones that it found.
 
-The Job fails without a retry on exit code 2 through `podFailurePolicy` in the manifest, which requires Kubernetes 1.26 or later. An older cluster ignores that setting and retries the Job up to three times. The result is the same, but each retry scans from the beginning again.
+The Job fails without a retry on exit code 2 through `podFailurePolicy` in the manifest.
 
 To run a command again, repeat the commands above.
 
@@ -422,7 +449,7 @@ kubectl -n "${AUDITOR_NS:?}" apply -f auditor-ad/pvc.yaml
 
 ## Cleaning up the deployed objects
 
-After all three commands have succeeded, remove the objects you created. Do not remove them while any command still has work left: deleting the checkpoint volume discards the progress that a resumed run would continue from.
+After all three commands have succeeded, remove the objects you created. If you used the tool to prepare for a migration to a namespace, remove them after the finalize and verify commands have succeeded; in that case, the Job of `cleanup-coordinator` does not exist unless you ran it. Do not remove them while any command still has work left: deleting the checkpoint volume discards the progress that a resumed run would continue from.
 
 **Ledger AD**
 
