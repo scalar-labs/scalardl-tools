@@ -1,6 +1,6 @@
-# Migrate an Existing Deployment to a Namespace
+# Migrate an Existing Deployment to a Namespace of Another Deployment
 
-This guide describes the procedure for migrating an existing ScalarDL deployment (Ledger and Auditor) to a namespace of another ScalarDL deployment. Before proceeding, please read [Migrate an Existing Deployment to a Namespace](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/) in the ScalarDL documentation first for an overview about migrations, the prerequisites, and the limitations.
+This guide describes the procedure for migrating an existing ScalarDL deployment (Ledger and Auditor) to a namespace of another ScalarDL deployment. Before proceeding, please read [Migrate an Existing Deployment to a Namespace of Another Deployment](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/) in the ScalarDL documentation first for an overview about migrations, the prerequisites, and the limitations.
 
 A migration is supported only for specific configurations of ScalarDL deployments. If you are considering a migration, [contact support](https://www.scalar-labs.com/support).
 
@@ -81,7 +81,7 @@ Complete the following before you stop the clients of the source. Some of them t
 
 ### 1. Check the prerequisites
 
-Check that the source and the destination meet the prerequisites in [Migrate an Existing Deployment to a Namespace](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/). In particular, check the following:
+Check that the source and the destination meet the prerequisites in [Migrate an Existing Deployment to a Namespace of Another Deployment](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/). In particular, check the following:
 
 - No application executes Contracts in the `default` namespace of the destination. Once you create the tenant namespace, the destination rejects such executions. See [Create the tenant namespace](#4-create-the-tenant-namespace).
 - The source, the destination, and this tool are 3.15.0 or later. If the source runs an earlier version, upgrade it first. For the version of the tool to use, see [Versions](../README.md#versions).
@@ -94,7 +94,7 @@ Check that the source and the destination meet the prerequisites in [Migrate an 
 
 If Functions of the source read and write ScalarDB tables, also decide the ScalarDB namespaces of the destination for those tables now. A Function in the tenant namespace can access only the ScalarDB namespace of the same name as the tenant namespace, such as `tenant_a`, or a ScalarDB namespace whose name starts with that name and an underscore, such as `tenant_a_app`. You copy the tables in [Step 5](#step-5-copy-the-other-scalardb-tables).
 
-If a Function does not work in the destination as is, modify it as described in [Migrate an Existing Deployment to a Namespace](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/#notes-on-functions), and register it in the source before you copy the tables. Register a Function that also works in the source now, and a Function that works only in the destination in [Step 1](#step-1-stop-the-clients-and-finalize-the-source).
+If a Function does not work in the destination as is, modify it as described in [Migrate an Existing Deployment to a Namespace of Another Deployment](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/#notes-on-functions), and register it in the source before you copy the tables. Register a Function that also works in the source now, and a Function that works only in the destination in [Step 1](#step-1-stop-the-clients-and-finalize-the-source).
 
 **b. Assign the tenant namespace to a database account, if you separate accounts.** The destination can keep the tenant namespace in the same Cosmos DB account as its other namespaces or in a separate account. To use a separate account, configure both Ledger and Auditor of the destination with the ScalarDB [multi-storage configuration](https://scalardb.scalar-labs.com/docs/latest/multi-storage-transactions/) and map the destination database to the storage of that account. The following is an example for Ledger:
 
@@ -265,7 +265,7 @@ For the tables that Functions read and write, use a ScalarDB configuration of th
 
 Run the export after you verify the finalization in [Step 2: Verify the finalization](#step-2-verify-the-finalization) so that the tables have no unfinished records.
 
-If you have not registered the modified Functions in the source before the copy, register them in the tenant namespace now. To do so, registering and overwriting Functions through the non-privileged port must be enabled in Ledger of the destination. See [Migrate an Existing Deployment to a Namespace](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/#notes-on-functions). Do this after you check the record counts in [Step 4](#step-4-check-the-record-counts).
+If you have not registered the modified Functions in the source before the copy, register them in the tenant namespace now. To do so, registering and overwriting Functions through the non-privileged port must be enabled in Ledger of the destination. See [Migrate an Existing Deployment to a Namespace of Another Deployment](https://scalardl.scalar-labs.com/docs/latest/migrate-deployment-to-namespace/#notes-on-functions). Do this after you check the record counts in [Step 4](#step-4-check-the-record-counts).
 
 If an application reads and writes the same tables through its own ScalarDB instance, change the configuration of that instance as well, such as the Coordinator table that it shares and the names of the namespaces.
 

@@ -5,7 +5,7 @@
 ScalarDL Cleanup Tool is a command-line utility that settles the transactions that a ScalarDL deployment left unfinished and removes the residual transaction state that the deployment accumulated. You use it for the following purposes:
 
 - **Removing the residual transaction state.** The tool removes the state that a deployment accumulated while it was running a version of ScalarDL that does not support purge, which is a version earlier than ScalarDL 3.14.0. Most of this document describes this purpose.
-- **Preparing a deployment for a migration to a namespace.** Before you migrate an existing deployment to a namespace of another deployment, the tool leaves no unfinished transactions and no unreleased locks in the deployment. For the procedure, see [Migrate an Existing Deployment to a Namespace](docs/migrate-to-namespaces.md).
+- **Preparing a deployment for a migration to a namespace.** Before you migrate an existing deployment to a namespace of another deployment, the tool leaves no unfinished transactions and no unreleased locks in the deployment. For the procedure, see [Migrate an Existing Deployment to a Namespace of Another Deployment](docs/migrate-to-namespaces.md).
 
 The residual transaction state consists of the following:
 
@@ -59,7 +59,7 @@ Which commands you run depends on the purpose:
 | Removing the residual transaction state | Run | Run | Not needed | Run |
 | Preparing for a migration to a namespace | Run | Run with `--skip-request-proof-cleanup` | Required | Not needed |
 
-The rest of this document describes the commands in the order for removing the residual transaction state. [Migrate an Existing Deployment to a Namespace](docs/migrate-to-namespaces.md) refers to the sections that it needs.
+The rest of this document describes the commands in the order for removing the residual transaction state. [Migrate an Existing Deployment to a Namespace of Another Deployment](docs/migrate-to-namespaces.md) refers to the sections that it needs.
 
 ## Versions
 
